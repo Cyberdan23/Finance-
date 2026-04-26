@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minhas Finanças Pro</title>
+    <style>
+        :root { --green: #2ecc71; --red: #e74c3c; --blue: #3498db; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 15px; color: #333; }
+        .container { max-width: 500px; margin: auto; }
+        .resumo { background: white; padding: 20px; border-radius: 15px; display: flex; justify-content: space-around; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; text-align: center; }
+        .resumo div span { display: block; font-size: 12px; color: #888; }
+        .resumo div strong { font-size: 18px; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { font-size: 1.1rem; margin-top: 0; color: #2c3e50; border-left: 4px solid var(--blue); padding-left: 10px; }
+        input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; font-size: 16px; }
+        button { background: var(--blue); color: white; border: none; font-weight: bold; cursor: pointer; }
+        .btn-excel { background: #27ae60; margin-top: 15px; }
+        .lista { margin-top: 20px; }
+        .item { background: white; padding: 12px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 5px solid #ccc; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        .item.receita { border-left-color: var(--green); }
+        .item.despesa { border-left-color: var(--red); }
+        .delete-btn { color: #ccc; cursor: pointer; padding-left: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="resumo">
+        <div><span>Entradas</span><strong style="color:var(--green)" id="totalIn">R$ 0</strong></div>
+        <div><span>Saídas</span><strong style="color:var(--red)" id="totalOut">R$ 0</strong></div>
+        <div><span>Saldo</span><strong id="totalBalance">R$ 0</strong></div>
+    </div>
+
+    <div class="card">
+        <h2>Lançar Movimentação</h2>
+        <input type="text" id="desc" placeholder="Ex: Conta de Luz, Salário...">
+        <input type="number" id="valor" step="0.01" placeholder="Valor (R$)">
+        <select id="categoria">
+            <option value="Moradia">🏠 Moradia (Aluguel/Luz/Água)</option>
+            <option value="Alimentação">🛒 Alimentação / Mercado</option>
+            <option value="Lazer">🍿 Lazer / Viagens</option>
+            <option value="Saúde">💊 Saúde / Farmácia</option>
+            <option value="Salário">💰 Salário / Renda</option>
+            <option value="Outros">⚙️ Outros</option>
+        </select>
+        <select id="tipo">
+            <option value="receita">Dinheiro que ENTROU (+)</option>
+            <option value="despesa">Dinheiro que SAIU (-)</option>
+        </select>
+        <button onclick="adicionar()">SALVAR LANÇAMENTO</button>
+    </div>
+
+    <div class="card">
+        <h2>Histórico Mensal</h2>
+        <div id="lista" class="lista"></div>
+        <button class="btn-excel" onclick="exportarExcel()">📊 BAIXAR PLANILHA EXCEL</button>
+    </div>
+</div>
+
+<script>
+    let dados = JSON.parse(localStorage.getItem('financas_casa')) || [];
+
+    function render() {
+        const lista = document.getElementById('lista');
+        lista.innerHTML = '';
+        let tin = 0, tout = 0;
+
+        dados.forEach((d, index) => {
+            const v = parseFloat(d.valor);
+            if(d.tipo === 'receita') tin += v; else tout += v;
+
+            const div = document.createElement('div');
+            div.className = `item ${d.tipo}`;
+            div.innerHTML = `
+                <div><strong>${d.desc}</strong><br><small>${d.categoria} | ${d.data}</small></div>
+                <div><b>R$ ${v.toFixed(2)}</b> <span class="delete-btn" onclick="remover(${index})">✕</span></div>
+            `;
+            lista.prepend(div);
+        });
+
+        document.getElementById('totalIn').innerText = `R$ ${tin.toFixed(2)}`;
+        document.getElementById('totalOut').innerText = `R$ ${tout.toFixed(2)}`;
+        document.getElementById('totalBalance').innerText = `R$ ${(tin - tout).toFixed(2)}`;
+        localStorage.setItem('financas_casa', JSON.stringify(dados));
+    }
+
+    function adicionar() {
+        const desc = document.getElementById('desc').value;
+        const valor = document.getElementById('valor').value;
+        const tipo = document.getElementById('tipo').value;
+        const categoria = document.getElementById('categoria').value;
+
+        if(!desc || !valor) return alert("Preencha Descrição e Valor!");
+
+        dados.push({ desc, valor, tipo, categoria, data: new Date().toLocaleDateString('pt-BR') });
+        render();
+        document.getElementById('desc').value = ''; document.getElementById('valor').value = '';
+    }
+
+    function remover(i) {
+        if(confirm("Deseja apagar este lançamento?")) {
+            dados.splice(i, 1);
+            render();
+        }
+    }
+
+    function exportarExcel() {
+        let csv = "\uFEFFData,Descricao,Categoria,Tipo,Valor\n";
+        dados.forEach(d => {
+            csv += `${d.data},${d.desc},${d.categoria},${d.tipo},${d.valor}\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "minhas_financas.csv";
+        link.click();
+    }
+
+    render();
+</script>
+</body>
+</html>
